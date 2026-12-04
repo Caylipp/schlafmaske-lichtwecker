@@ -430,6 +430,105 @@ TEST(drift_per_8h) {
   CHECK(lw::driftPer8h(500, 0) == 0.0f);
 }
 
+
+// ---- Tasten-Zustandsmaschine (simulierte Zeit) ----
+
+// Spielt einen Pegelverlauf ab: Liste (Zeitpunkt, Pegel LOW=true) ab t=0, Abtastung alle 10 ms bis tEnd.
+// Liefert das erste Ereignis (und dessen Zeitpunkt in *at).
+struct Edge { unsigned long t; bool low; };
+static lw::ButtonEvent runButton(const Edge *edges, int n, unsigned long start, unsigned long tEnd,
+                                 unsigned long *at = nullptr) {
+  lw::ButtonFsm f;
+  lw::buttonFsmInit(f);
+  bool low = false;
+  for (unsigned long t = start; t <= tEnd; t += 10) {
+    for (int i = 0; i < n; i++) if (edges[i].t <= t - start) low = edges[i].low;
+    lw::ButtonEvent e = lw::buttonFsmStep(f, low, t, 50, 1000);
+    if (e != lw::BTNEV_NONE) { if (at) *at = t; return e; }
+  }
+  return lw::BTNEV_NONE;
+}
+
+TEST(button_idle_no_event) {
+  CHECK(runButton(nullptr, 0, 0, 5000) == lw::BTNEV_NONE);
+}
+
+TEST(button_short_press) {
+  Edge e[] = {{100, true}, {300, false}};
+  CHECK(runButton(e, 2, 0, 2000) == lw::BTNEV_SHORT);
+}
+
+TEST(button_long_press_fires_at_threshold) {
+  Edge e[] = {{100, true}};
+  unsigned long at = 0;
+  CHECK(runButton(e, 1, 0, 3000, &at) == lw::BTNEV_LONG);
+  // Entprellung 50 ms, danach 1000 ms halten
+  CHECK(at >= 1150 && at <= 1170);
+}
+
+TEST(button_bounce_shorter_than_debounce_ignored) {
+  Edge e[] = {{100, true}, {120, false}};   // 20 ms Stoerimpuls
+  CHECK(runButton(e, 2, 0, 2000) == lw::BTNEV_NONE);
+}
+
+TEST(button_bounce_on_press_still_counts) {
+  // prellt beim Druecken: low, kurz high, low (Pegel am Ende der Entprellzeit low) -> kurzer Druck
+  Edge e[] = {{100, true}, {110, false}, {120, true}, {400, false}};
+  CHECK(runButton(e, 4, 0, 2000) == lw::BTNEV_SHORT);
+}
+
+TEST(button_just_below_long_threshold_is_short) {
+  // Bestaetigt bei t=150, losgelassen bei 1140 -> 990 ms gehalten
+  Edge e[] = {{100, true}, {1140, false}};
+  CHECK(runButton(e, 2, 0, 3000) == lw::BTNEV_SHORT);
+}
+
+TEST(button_long_only_once_until_release) {
+  lw::ButtonFsm f; lw::buttonFsmInit(f);
+  int longs = 0, shorts = 0;
+  for (unsigned long t = 0; t < 6000; t += 10) {
+    bool low = t >= 100 && t < 4000;
+    lw::ButtonEvent ev = lw::buttonFsmStep(f, low, t, 50, 1000);
+    if (ev == lw::BTNEV_LONG) longs++;
+    if (ev == lw::BTNEV_SHORT) shorts++;
+  }
+  CHECK_EQ(longs, 1);
+  CHECK_EQ(shorts, 0);
+}
+
+TEST(button_second_press_after_release) {
+  lw::ButtonFsm f; lw::buttonFsmInit(f);
+  int shorts = 0;
+  for (unsigned long t = 0; t < 3000; t += 10) {
+    bool low = (t >= 100 && t < 300) || (t >= 1000 && t < 1200);
+    if (lw::buttonFsmStep(f, low, t, 50, 1000) == lw::BTNEV_SHORT) shorts++;
+  }
+  CHECK_EQ(shorts, 2);
+}
+
+TEST(button_millis_overflow) {
+  unsigned long base = 0xFFFFFFFFUL - 500;   // 32-Bit-Ueberlauf mitten im Druck (unsigned long hier 64 Bit)
+  lw::ButtonFsm f; lw::buttonFsmInit(f);
+  int longs = 0;
+  for (uint32_t i = 0; i < 400; i++) {
+    uint32_t t = (uint32_t)(base + (uint32_t)i * 10);
+    bool low = i >= 10;
+    if (lw::buttonFsmStep(f, low, t, 50, 1000) == lw::BTNEV_LONG) longs++;
+  }
+  CHECK_EQ(longs, 1);
+}
+
+TEST(button_millis_overflow_short) {
+  lw::ButtonFsm f; lw::buttonFsmInit(f);
+  int shorts = 0;
+  for (uint32_t i = 0; i < 100; i++) {
+    uint32_t t = (uint32_t)(0xFFFFFF00u + i * 10);
+    bool low = i >= 5 && i < 40;
+    if (lw::buttonFsmStep(f, low, t, 50, 1000) == lw::BTNEV_SHORT) shorts++;
+  }
+  CHECK_EQ(shorts, 1);
+}
+
 int main(int argc, char **argv) {
   setenv("TZ", "CET-1CEST,M3.5.0,M10.5.0/3", 1);   // wie TIME_ZONE in der Firmware
   tzset();

@@ -50,6 +50,7 @@ const int DRIFT_LOG_SIZE      = 30;   // so viele Messungen werden aufgehoben (R
 // Testmenü: nach RESET innerhalb von MENU_WINDOW_MS die BOOT-Taste drücken
 const unsigned long MENU_WINDOW_MS  = 3000;   // gleichzeitig Upload-Fenster für USB
 const unsigned long MENU_TIMEOUT_MS = 15000;  // ohne Tastendruck zurück in den Normalbetrieb
+const unsigned long BUTTON_DEBOUNCE_MS = 50;    // Entprellzeit der Taste
 const unsigned long LONG_PRESS_MS   = 1000;   // lang drücken = Modus starten
 const unsigned long WEB_TIMEOUT_MS  = 5UL * 60 * 1000;  // Einstellungsseite: so lange ohne Aufruf online
 const int TRIAL_DELAY_SEC = WAKE_MARGIN_SEC + 30;  // Probelauf: Sonnenaufgang startet so viel später
@@ -323,20 +324,18 @@ void waitForRelease() {
 // Beim langen Druck leuchtet der Streifen kurz auf, damit man weiß, wann man loslassen kann.
 ButtonEvent waitForButton(unsigned long timeoutMs) {
   unsigned long t0 = millis();
+  lw::ButtonFsm fsm;
+  lw::buttonFsmInit(fsm);
   while (millis() - t0 < timeoutMs) {
-    if (buttonPressed()) {
-      unsigned long pressStart = millis();
-      while (digitalRead(BUTTON_PIN) == LOW) {
-        if (lw::classifyPress(millis() - pressStart, LONG_PRESS_MS) == lw::PRESS_LONG) {
-          setStripColor(255, 255, 255, 0.4f);
-          waitForRelease();
-          clearLEDs();
-          return BTN_LONG;
-        }
-        delay(10);
-      }
-      return BTN_SHORT;
+    lw::ButtonEvent ev = lw::buttonFsmStep(fsm, digitalRead(BUTTON_PIN) == LOW, millis(),
+                                           BUTTON_DEBOUNCE_MS, LONG_PRESS_MS);
+    if (ev == lw::BTNEV_LONG) {
+      setStripColor(255, 255, 255, 0.4f);
+      waitForRelease();
+      clearLEDs();
+      return BTN_LONG;
     }
+    if (ev == lw::BTNEV_SHORT) return BTN_SHORT;
     delay(10);
   }
   return BTN_NONE;

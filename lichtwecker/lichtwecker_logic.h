@@ -222,6 +222,50 @@ inline PressKind classifyPress(unsigned long heldMs, unsigned long longPressMs) 
   return heldMs >= longPressMs ? PRESS_LONG : PRESS_SHORT;
 }
 
+// Tasten-Zustandsmaschine: reine Logik, Zeit kommt von außen (millis, 32 Bit, überlaufsicher).
+// Ablauf wie zuvor in waitForButton: Pegel LOW -> debounceMs abwarten -> noch LOW = Druck bestätigt;
+// ab da zählt die Haltezeit. Loslassen vor longPressMs = kurz, Erreichen von longPressMs = lang
+// (genau einmal, danach kommt bis zum Loslassen kein weiteres Ereignis).
+enum ButtonEvent { BTNEV_NONE, BTNEV_SHORT, BTNEV_LONG };
+enum ButtonState { BTNST_IDLE, BTNST_DEBOUNCE, BTNST_HELD, BTNST_LONG_DONE };
+
+struct ButtonFsm {
+  ButtonState state;
+  uint32_t since;   // Zeitpunkt des Zustandseintritts
+};
+
+inline void buttonFsmInit(ButtonFsm &f) {
+  f.state = BTNST_IDLE;
+  f.since = 0;
+}
+
+// pinLow: Taste gedrückt (Pegel LOW), now: aktuelle millis()
+inline ButtonEvent buttonFsmStep(ButtonFsm &f, bool pinLow, uint32_t now,
+                                 uint32_t debounceMs, uint32_t longPressMs) {
+  switch (f.state) {
+    case BTNST_IDLE:
+      if (pinLow) { f.state = BTNST_DEBOUNCE; f.since = now; }
+      break;
+    case BTNST_DEBOUNCE:
+      if ((uint32_t)(now - f.since) >= debounceMs) {
+        if (pinLow) { f.state = BTNST_HELD; f.since = now; }
+        else f.state = BTNST_IDLE;
+      }
+      break;
+    case BTNST_HELD:
+      if (!pinLow) { f.state = BTNST_IDLE; return BTNEV_SHORT; }
+      if (classifyPress((uint32_t)(now - f.since), longPressMs) == PRESS_LONG) {
+        f.state = BTNST_LONG_DONE;
+        return BTNEV_LONG;
+      }
+      break;
+    case BTNST_LONG_DONE:
+      if (!pinLow) f.state = BTNST_IDLE;
+      break;
+  }
+  return BTNEV_NONE;
+}
+
 // Testmenü: Modus 1..modeCount, nach dem letzten wieder 1
 inline int nextMenuMode(int mode, int modeCount) {
   return mode % modeCount + 1;

@@ -3,7 +3,7 @@
 ## Was funktioniert
 - Firmware kompiliert fehlerfrei und ohne Warnungen (`arduino-cli compile --fqbn esp32:esp32:XIAO_ESP32C3 --warnings all lichtwecker`, 85 % Flash).
 - Sonnenaufgang vor der Weckzeit, NTP/RTC-Fallback, Deep Sleep, Tastenabbruch, Einstellungsseite, Weckzeit an der Maske (v1/v1.1 liefen auf Hardware).
-- Reine Logik liegt in `lichtwecker/lichtwecker_logic.h` und ist per `tests/run.sh` abgesichert (289 Prüfungen, nur clang++, ca. 1 s): Weckzeit über Mitternacht, Sommerzeit-Wechsel, Sonnenaufgang länger als die verbleibende Zeit (Einstieg mitten drin), Gamma/Flackern, Menü, Statusanzeige.
+- Reine Logik liegt in `lichtwecker/lichtwecker_logic.h` und ist per `tests/run.sh` abgesichert (301 Prüfungen, nur clang++, ca. 1 s): Weckzeit über Mitternacht, Sommerzeit-Wechsel, Sonnenaufgang länger als die verbleibende Zeit (Einstieg mitten drin), Gamma/Flackern, Menü, Statusanzeige.
 - Leitstand-Task `lichtwecker-tests` startet die Tests per Knopf.
 
 ## Behoben in dieser Runde (mit Test belegt, noch nicht auf der Maske geprüft)
@@ -14,7 +14,7 @@
 ## Nächste Schritte
 1. Firmware auf die Maske flashen (`flash.sh`, Leitstand „Lichtwecker flashen“) und prüfen: Abend-Check, Sonnenaufgang (Zeitraffer, Menü), nahtloser Übergang ins Pulsieren, Probelauf mit echtem Deep Sleep.
 2. Drift-Test auswerten (`DRIFT_CHECK_ENABLED = false`, Messwerte in der Einstellungsseite), danach entscheiden, ob der Nacht-Abgleich wieder an muss.
-3. Optional: Tasten-Entprellung/-Erkennung (`waitForButton`) in eine testbare Zustandsmaschine mit simulierter Zeit überführen. Aktuell ist nur die Klassifizierung kurz/lang ausgelagert.
+3. Erledigt (2026-12-04): Tasten-Erkennung als reine Zustandsmaschine `buttonFsmStep` in `lichtwecker_logic.h` (Entprellung 50 ms, lang ab 1000 ms, millis-Überlauf-sicher, 12 neue Prüfungen); `waitForButton` nutzt sie, Timings unverändert. Kompiliert fehlerfrei, aber noch nicht auf der Maske getestet (Schritt 1 deckt das mit ab: kurzer/langer Druck im Menü). `buttonPressed()`/`waitOrAbort` sind unverändert.
 
 ## Offene Fragen an Philipp
 - Soll das Licht nach der Weckzeit weiter hell pulsieren (60 bis 100 %) oder sanfter/dunkler werden?
