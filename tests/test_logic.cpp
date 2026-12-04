@@ -529,6 +529,20 @@ TEST(button_millis_overflow_short) {
   CHECK_EQ(shorts, 1);
 }
 
+TEST(button_busy_tracks_press_in_progress) {
+  lw::ButtonFsm f; lw::buttonFsmInit(f);
+  CHECK(!lw::buttonFsmBusy(f));
+  lw::buttonFsmStep(f, true, 100, 50, 1000);    // Debounce laeuft
+  CHECK(lw::buttonFsmBusy(f));
+  lw::buttonFsmStep(f, true, 160, 50, 1000);    // bestaetigt, gehalten
+  CHECK(lw::buttonFsmBusy(f));
+  lw::buttonFsmStep(f, false, 300, 50, 1000);   // losgelassen -> kurz
+  CHECK(!lw::buttonFsmBusy(f));
+  lw::buttonFsmStep(f, true, 400, 50, 1000);
+  lw::buttonFsmStep(f, false, 460, 50, 1000);   // Prellen: zurueck auf Ruhe
+  CHECK(!lw::buttonFsmBusy(f));
+}
+
 int main(int argc, char **argv) {
   setenv("TZ", "CET-1CEST,M3.5.0,M10.5.0/3", 1);   // wie TIME_ZONE in der Firmware
   tzset();

@@ -15,6 +15,7 @@
 1. Firmware auf die Maske flashen (`flash.sh`, Leitstand „Lichtwecker flashen“) und prüfen: Abend-Check, Sonnenaufgang (Zeitraffer, Menü), nahtloser Übergang ins Pulsieren, Probelauf mit echtem Deep Sleep.
 2. Drift-Test auswerten (`DRIFT_CHECK_ENABLED = false`, Messwerte in der Einstellungsseite), danach entscheiden, ob der Nacht-Abgleich wieder an muss.
 3. Erledigt (2026-12-04): Tasten-Erkennung als reine Zustandsmaschine `buttonFsmStep` in `lichtwecker_logic.h` (Entprellung 50 ms, lang ab 1000 ms, millis-Überlauf-sicher, 12 neue Prüfungen); `waitForButton` nutzt sie, Timings unverändert. Kompiliert fehlerfrei, aber noch nicht auf der Maske getestet (Schritt 1 deckt das mit ab: kurzer/langer Druck im Menü). `buttonPressed()`/`waitOrAbort` sind unverändert.
+   Nachtrag (2026-12-04): Das Timeout von `waitForButton` griff zwischenzeitlich mitten im bestätigten Druck (BTN_NONE trotz gedrückter Taste). Behoben: Timeout nur im Ruhezustand (`buttonFsmBusy` in `lichtwecker_logic.h`, 1 neue Prüfung, 306 grün).
 
 ## Offene Fragen an Philipp
 - Soll das Licht nach der Weckzeit weiter hell pulsieren (60 bis 100 %) oder sanfter/dunkler werden?

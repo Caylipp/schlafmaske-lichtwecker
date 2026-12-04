@@ -266,6 +266,12 @@ inline ButtonEvent buttonFsmStep(ButtonFsm &f, bool pinLow, uint32_t now,
   return BTNEV_NONE;
 }
 
+// true, solange ein Druck begonnen hat (Entprellung, gehalten, lang) und noch nicht losgelassen ist.
+// Ein Timeout darf einen begonnenen Druck nicht abbrechen.
+inline bool buttonFsmBusy(const ButtonFsm &f) {
+  return f.state != BTNST_IDLE;
+}
+
 // Testmenü: Modus 1..modeCount, nach dem letzten wieder 1
 inline int nextMenuMode(int mode, int modeCount) {
   return mode % modeCount + 1;

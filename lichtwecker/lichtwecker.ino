@@ -326,7 +326,8 @@ ButtonEvent waitForButton(unsigned long timeoutMs) {
   unsigned long t0 = millis();
   lw::ButtonFsm fsm;
   lw::buttonFsmInit(fsm);
-  while (millis() - t0 < timeoutMs) {
+  // Timeout gilt nur im Ruhezustand: ein begonnener Druck läuft zu Ende
+  while (millis() - t0 < timeoutMs || lw::buttonFsmBusy(fsm)) {
     lw::ButtonEvent ev = lw::buttonFsmStep(fsm, digitalRead(BUTTON_PIN) == LOW, millis(),
                                            BUTTON_DEBOUNCE_MS, LONG_PRESS_MS);
     if (ev == lw::BTNEV_LONG) {
